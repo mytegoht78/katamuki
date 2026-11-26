@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#3b2f25">
+<title>かたむき箱庭 コントローラー</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='rotate(-12 32 32)'%3E%3Crect x='6' y='22' width='52' height='26' rx='4' fill='%238a5a33'/%3E%3Crect x='9' y='22' width='46' height='10' rx='2' fill='%237cc36b'/%3E%3C/g%3E%3Ccircle cx='38' cy='16' r='9' fill='%232f7de1'/%3E%3Ccircle cx='35' cy='13' r='3' fill='%23fff' opacity='.7'/%3E%3C/svg%3E">
+<style>
+  :root { --ink: #fffaf0; --bg: #3b2f25; --card: #4d3e31; --accent: #2f7de1; --green: #3fbf5f; --gold: #e2a93b; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
+    background: var(--bg); color: var(--ink);
+    display: flex; flex-direction: column; align-items: center;
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom));
+    min-height: 100%; user-select: none; -webkit-user-select: none; overscroll-behavior: none;
+  }
+  [hidden] { display: none !important; }
+  header { width: 100%; max-width: 460px; display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
+  .status { display: flex; align-items: center; gap: 7px; font-size: 14px; opacity: .9; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #8a7a6a; }
+  .dot.on { background: var(--green); box-shadow: 0 0 0 3px rgba(63,191,95,.3); }
+  .dot.wait { background: var(--gold); }
+  .info { width: 100%; max-width: 460px; margin-top: 10px; background: var(--card); border-radius: 14px; padding: 10px 14px; display: flex; justify-content: space-between; font-size: 15px; }
+  .gem { color: #ff7fb5; }
+
+  .levelWrap { flex: 1; display: grid; place-items: center; width: 100%; padding: 10px 0; }
+  .level { position: relative; width: min(78vw, 52vh, 380px); aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, #e9f7c9 0%, #c6e79a 60%, #9fcf6a 100%);
+    box-shadow: inset 0 0 0 6px #b9814d, inset 0 0 0 10px #d49c62, 0 8px 24px rgba(0,0,0,.35); touch-action: none; }
+  .ring { position: absolute; left: 50%; top: 50%; border: 2px solid rgba(60,90,30,.35); border-radius: 50%; transform: translate(-50%,-50%); }
+  .cross { position: absolute; background: rgba(60,90,30,.25); }
+  .bubble { position: absolute; left: 50%; top: 50%; width: 22%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%,-50%);
+    background: radial-gradient(circle at 35% 30%, #fff 0%, #bfe1ff 30%, #2f7de1 75%, #1d5fc4 100%); box-shadow: 0 4px 10px rgba(0,0,0,.3); will-change: transform; }
+  .deg { position: absolute; bottom: -30px; left: 0; right: 0; text-align: center; font-size: 13px; opacity: .7; }
+
+  .btns { width: 100%; max-width: 460px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button { font-family: inherit; font-size: 17px; font-weight: 700; border: 0; border-radius: 14px; padding: 15px 10px; color: var(--ink); background: #6a5747; box-shadow: 0 4px 0 #2a2119; }
+  button:active { transform: translateY(2px); box-shadow: 0 2px 0 #2a2119; }
+  button.primary { background: var(--accent); box-shadow: 0 4px 0 #1f5aa8; }
+  button.wide { grid-column: 1 / -1; }
+  button:disabled { opacity: .4; }
+  .sens { width: 100%; max-width: 460px; margin-top: 10px; display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .seg { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--card); border-radius: 10px; padding: 3px; }
+  .seg button { font-size: 14px; padding: 8px 4px; box-shadow: none; background: transparent; border-radius: 8px; }
+  .seg button.on { background: #6a5747; }
+
+  .cover { position: fixed; inset: 0; background: var(--bg); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; gap: 14px; z-index: 5; }
+  .cover h1 { margin: 0; font-size: 28px; }
+  .cover p { margin: 0; opacity: .85; line-height: 1.7; }
+  .cover input { font-family: inherit; font-size: 24px; letter-spacing: .2em; text-align: center; width: 220px; padding: 10px; border-radius: 12px; border: 0; }
+  .cover button { min-width: 240px; font-size: 20px; padding: 18px; }
+  .flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .25s; }
+  .warn { font-size: 13px; color: #ffd27a; text-align: center; max-width: 460px; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<!-- 接続コードの入力（QRなしで開いたとき） -->
+<div class="cover" id="codeCover" hidden>
+  <h1>かたむき箱庭</h1>
+  <p>PCの画面に出ている<br>接続コード（6文字）を入れてください</p>
+  <input id="codeInput" maxlength="6" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="latin">
+  <button class="primary" id="codeBtn">つなぐ</button>
+</div>
+
+<!-- 開始（振動・画面点灯のためにタップが必要） -->
+<div class="cover" id="startCover" hidden>
+  <h1>かたむき箱庭</h1>
+  <p>スマホの画面を上にして<br>平らに持って遊びます</p>
+  <button class="primary" id="tapStart">タップして開始</button>
+  <p style="font-size:13px" id="startStatus">PCに接続中…</p>
+</div>
+
+<header>
+  <span>かたむき箱庭</span>
+  <span class="status"><span class="dot" id="dot"></span><span id="statusText">接続中…</span></span>
+</header>
+<div class="info"><span id="stageText">ステージ –</span><span><span class="gem">◆</span> <span id="gemText">–</span></span></div>
+
+<div class="levelWrap">
+  <div class="level" id="level">
+    <div class="cross" style="left:50%;top:8%;bottom:8%;width:2px;transform:translateX(-1px)"></div>
+    <div class="cross" style="top:50%;left:8%;right:8%;height:2px;transform:translateY(-1px)"></div>
+    <div class="ring" style="width:30%;height:30%"></div>
+    <div class="ring" style="width:62%;height:62%"></div>
+    <div class="bubble" id="bubble"></div>
+    <div class="deg" id="deg"></div>
+  </div>
+</div>
+<div class="warn" id="warn" hidden></div>
+
+<div class="btns">
+  <button id="calBtn">水平合わせ</button>
+  <button id="restartBtn">やり直し</button>
+  <button class="primary wide" id="nextBtn" disabled>次へ</button>
+</div>
+<div class="sens">
+  <span>感度</span>
+  <div class="seg" id="sens">
+    <button data-v="0.7">ひかえめ</button><button data-v="1">ふつう</button><button data-v="1.5">敏感</button>
+  </div>
+</div>
+<div class="flash" id="flash"></div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const PEER_PREFIX = 'katamuki-hako-';
+const STORE_KEY = 'katamuki.phone.v1';
+const $ = id => document.getElementById(id);
+const store = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; } })();
+const saveStore = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {} };
+
+let code = (location.hash || '').replace('#', '').trim().toLowerCase();
+let gain = store.gain || 1;
+let cal = { b: 0, g: 0 };              // 水平合わせの基準
+let raw = null;                        // センサーの生の値 {b, g}
+let manual = null;                     // 指で泡を動かしているとき
+const out = { x: 0, y: 0 };            // 送る傾き(度)
+let peer = null, conn = null, connecting = false, retryT = 0, started = false, lastState = null;
+
+// ───────── 接続 ─────────
+function setStatus(state, text) {
+  $('dot').className = 'dot' + (state === 'on' ? ' on' : state === 'wait' ? ' wait' : '');
+  $('statusText').textContent = text;
+  $('startStatus').textContent = state === 'on' ? 'PCとつながりました' : text;
+}
+function startPeer() {
+  if (peer) return;
+  setStatus('wait', '接続中…');
+  peer = new Peer({ debug: 0 });
+  peer.on('open', connect);
+  peer.on('error', e => {
+    if (e.type === 'peer-unavailable') { setStatus('', 'PCが見つかりません（再試行中）'); connecting = false; scheduleRetry(3000); }
+    else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed') { setStatus('', '接続サーバーに届きません'); connecting = false; scheduleRetry(4000); }
+  });
+  peer.on('disconnected', () => setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500));
+}
+function scheduleRetry(ms) { clearTimeout(retryT); retryT = setTimeout(connect, ms); }
+function connect() {
+  if (!peer || peer.disconnected || connecting || (conn && conn.open)) return;
+  connecting = true;
+  const c = peer.connect(PEER_PREFIX + code, { serialization: 'json' });
+  const to = setTimeout(() => { if (!c.open) { try { c.close(); } catch {} connecting = false; scheduleRetry(1000); } }, 8000);
+  c.on('open', () => {
+    clearTimeout(to); connecting = false; conn = c;
+    setStatus('on', 'PCとつながりました');
+    c.send({ t: 'hello' });
+  });
+  c.on('data', onData);
+  c.on('close', () => { if (conn === c) { conn = null; setStatus('wait', '切れました（再接続中）'); scheduleRetry(1500); } });
+  c.on('error', () => {});
+}
+function send(o) { if (conn && conn.open) { try { conn.send(o); } catch {} } }
+
+function onData(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'state') {
+    lastState = d;
+    $('stageText').textContent = `${d.stage} / ${d.total}　${d.name}`;
+    $('gemText').textContent = `${d.gems}/${d.gemTotal}`;
+    const canNext = d.mode === 'clear' || !d.started;
+    $('nextBtn').disabled = !canNext;
+    $('nextBtn').textContent = !d.started ? 'PCでゲームを始める' : d.stage === d.total ? '最初のステージへ' : '次のステージへ';
+  } else if (d.t === 'fx') {
+    if (d.k === 'bump') buzz(Math.round(10 + (d.s || 0.3) * 35));
+    else if (d.k === 'gem') { buzz([25, 50, 25]); flash('rgba(255,95,162,.35)'); }
+    else if (d.k === 'boing') buzz([15, 30, 40]);
+    else if (d.k === 'fall') { buzz([90, 50, 140]); flash('rgba(0,0,0,.45)'); }
+    else if (d.k === 'goal') { buzz([40, 40, 40, 40, 250]); flash('rgba(255,214,90,.5)'); }
+  }
+}
+function buzz(p) { if (navigator.vibrate) { try { navigator.vibrate(p); } catch {} } }
+let flashT = 0;
+function flash(color) { const f = $('flash'); f.style.background = color; f.style.opacity = 1; clearTimeout(flashT); flashT = setTimeout(() => f.style.opacity = 0, 160); }
+
+// ───────── 傾きセンサー ─────────
+let sensorSeen = false;
+addEventListener('deviceorientation', e => {
+  if (e.beta == null || e.gamma == null) return;
+  sensorSeen = true; $('warn').hidden = true;
+  const b = e.beta, g = e.gamma;
+  if (!raw) raw = { b, g };
+  raw.b += (b - raw.b) * 0.5; raw.g += (g - raw.g) * 0.5;   // 軽いなめらかさ
+});
+function computeTilt() {
+  if (manual) { out.x = manual.x; out.y = manual.y; return; }
+  if (!raw) { out.x = out.y = 0; return; }
+  let gx = raw.g - cal.g, by = raw.b - cal.b;
+  // 画面が横向きに回ったときの補正
+  const ang = (screen.orientation && screen.orientation.angle) || 0;
+  if (ang === 90) [gx, by] = [-by, gx];
+  else if (ang === 270 || ang === -90) [gx, by] = [by, -gx];
+  else if (ang === 180) [gx, by] = [-gx, -by];
+  out.x = clamp(gx * gain, -25, 25);
+  out.y = clamp(by * gain, -25, 25);
+}
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+// 泡の表示＋送信
+let lastSent = { x: 99, y: 99 }, lastSendAt = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  computeTilt();
+  const lv = $('level'), R = lv.clientWidth / 2 * 0.72, max = 15;
+  // 泡は高いほうへ動く（傾けたのと逆向き）
+  const bx = -clamp(out.x / max, -1, 1) * R, by = -clamp(out.y / max, -1, 1) * R;
+  $('bubble').style.transform = `translate(calc(-50% + ${bx}px), calc(-50% + ${by}px))`;
+  $('deg').textContent = `左右 ${out.x.toFixed(0)}°　前後 ${out.y.toFixed(0)}°`;
+  if (conn && conn.open && now - lastSendAt > 25) {
+    const changed = Math.abs(out.x - lastSent.x) > 0.05 || Math.abs(out.y - lastSent.y) > 0.05;
+    if (changed || now - lastSendAt > 250) {
+      send({ t: 'tilt', x: +out.x.toFixed(2), y: +out.y.toFixed(2) });
+      lastSent = { x: out.x, y: out.y }; lastSendAt = now;
+    }
+  }
+}
+
+// 指で泡を動かす（センサーがないとき・試すとき）
+const lv = $('level');
+lv.addEventListener('pointerdown', e => { lv.setPointerCapture(e.pointerId); moveManual(e); });
+lv.addEventListener('pointermove', e => { if (lv.hasPointerCapture(e.pointerId)) moveManual(e); });
+const endManual = () => { manual = null; };
+lv.addEventListener('pointerup', endManual); lv.addEventListener('pointercancel', endManual);
+function moveManual(e) {
+  const r = lv.getBoundingClientRect(), R = r.width / 2 * 0.72;
+  // 泡を置いた場所が「高い側」→ 傾きは逆
+  const dx = (e.clientX - (r.left + r.width / 2)) / R, dy = (e.clientY - (r.top + r.height / 2)) / R;
+  manual = { x: -clamp(dx, -1, 1) * 15, y: -clamp(dy, -1, 1) * 15 };
+}
+
+// ───────── ボタン ─────────
+$('calBtn').onclick = () => { if (raw) { cal = { b: raw.b, g: raw.g }; buzz(30); } };
+$('restartBtn').onclick = () => { send({ t: 'restart' }); buzz(20); };
+$('nextBtn').onclick = () => { send({ t: 'next' }); buzz(20); };
+function renderSens() { document.querySelectorAll('#sens button').forEach(b => b.classList.toggle('on', +b.dataset.v === gain)); }
+document.querySelectorAll('#sens button').forEach(b => b.onclick = () => { gain = +b.dataset.v; store.gain = gain; saveStore(); renderSens(); });
+renderSens();
+
+let wakeLock = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen'); } catch {} }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started) keepAwake(); });
+
+$('tapStart').onclick = async () => {
+  started = true; $('startCover').hidden = true;
+  buzz(30); keepAwake();
+  // 縦向きに固定（全画面のときだけ効く）
+  try { await document.documentElement.requestFullscreen(); await screen.orientation.lock('portrait'); } catch {}
+  setTimeout(() => {
+    if (!sensorSeen) { $('warn').hidden = false; $('warn').textContent = '傾きセンサーの値が届いていません。円の中を指でなぞっても操作できます。'; }
+  }, 1500);
+};
+
+function begin() {
+  $('codeCover').hidden = true; $('startCover').hidden = false;
+  startPeer();
+  requestAnimationFrame(loop);
+}
+$('codeBtn').onclick = () => {
+  const v = $('codeInput').value.trim().toLowerCase();
+  if (v.length !== 6) return;
+  code = v; history.replaceState(null, '', '#' + code); begin();
+};
+$('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('codeBtn').click(); });
+
+if (/^[a-z0-9]{6}$/.test(code)) begin();
+else { $('codeCover').hidden = false; }
+</script>
+</body>
+</html>

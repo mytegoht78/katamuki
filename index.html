@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>かたむき箱庭</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg transform='rotate(-12 32 32)'%3E%3Crect x='6' y='22' width='52' height='26' rx='4' fill='%238a5a33'/%3E%3Crect x='9' y='22' width='46' height='10' rx='2' fill='%237cc36b'/%3E%3C/g%3E%3Ccircle cx='38' cy='16' r='9' fill='%232f7de1'/%3E%3Ccircle cx='35' cy='13' r='3' fill='%23fff' opacity='.7'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #3b2f25; --paper: #fffaf0; --accent: #2f7de1; --gold: #e2a93b; --soft: rgba(255,250,240,.92);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Yu Gothic UI", "Meiryo", sans-serif;
+    color: var(--ink);
+    background: radial-gradient(ellipse at 50% 30%, #fdf3dc 0%, #f1dfbd 55%, #d9c29a 100%);
+  }
+  [hidden] { display: none !important; }
+  #cv { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  #cv.drag { cursor: grabbing; }
+
+  .hud { position: fixed; top: 14px; left: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; pointer-events: none; }
+  .chip { background: var(--soft); border-radius: 999px; padding: 6px 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(80,50,20,.15); font-size: 15px; }
+  .chip.title { background: #3b2f25; color: #fffaf0; }
+  .chip .gem { color: #d24f8a; }
+
+  .conn { position: fixed; top: 12px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .conn button { pointer-events: auto; }
+  .badge { background: var(--soft); border-radius: 999px; padding: 6px 12px 6px 10px; font-size: 14px; font-weight: 700; box-shadow: 0 2px 8px rgba(80,50,20,.15); display: flex; align-items: center; gap: 8px; border: 0; color: var(--ink); font-family: inherit; cursor: pointer; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: #c9b79a; }
+  .dot.on { background: #3fbf5f; box-shadow: 0 0 0 3px rgba(63,191,95,.25); }
+  .dot.wait { background: #e2a93b; }
+  .miniqr { background: #fff; border-radius: 12px; padding: 8px; box-shadow: 0 2px 10px rgba(80,50,20,.2); text-align: center; font-size: 12px; }
+  .miniqr .qr { width: 132px; height: 132px; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+
+  .help { position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); background: var(--soft); border-radius: 999px; padding: 6px 16px; font-size: 13px; box-shadow: 0 2px 8px rgba(80,50,20,.12); white-space: nowrap; }
+  .sound { position: fixed; bottom: 12px; right: 14px; }
+
+  .overlay { position: fixed; inset: 0; display: grid; place-items: center; background: rgba(60,40,20,.28); backdrop-filter: blur(2px); padding: 16px; }
+  .card { background: var(--paper); border-radius: 22px; padding: 26px 30px; box-shadow: 0 12px 40px rgba(60,40,20,.3); max-width: 720px; width: 100%; text-align: center; }
+  .card h1 { margin: 0 0 4px; font-size: 34px; letter-spacing: .06em; }
+  .card .sub { margin: 0 0 18px; color: #7a6450; }
+  .startgrid { display: grid; grid-template-columns: 220px 1fr; gap: 22px; text-align: left; align-items: center; }
+  .bigqr { background: #fff; border-radius: 14px; padding: 10px; box-shadow: inset 0 0 0 2px #eadcc4; }
+  .bigqr .qr { width: 200px; height: 200px; }
+  .code { font-size: 13px; text-align: center; margin-top: 6px; color: #7a6450; }
+  .code b { font-size: 18px; letter-spacing: .12em; color: var(--ink); }
+  ol { margin: 0; padding-left: 1.3em; line-height: 1.8; }
+  .note { font-size: 13px; color: #7a6450; margin-top: 8px; line-height: 1.6; }
+  .btn { font-family: inherit; font-size: 18px; font-weight: 700; border: 0; border-radius: 999px; padding: 12px 34px; background: var(--accent); color: #fff; cursor: pointer; box-shadow: 0 4px 0 #1f5aa8; margin-top: 18px; }
+  .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #1f5aa8; }
+  .btn.ghost { background: #eadcc4; color: var(--ink); box-shadow: 0 4px 0 #cdb894; }
+  .result { font-size: 18px; line-height: 1.9; margin: 8px 0 0; }
+  .result .best { color: var(--gold); font-weight: 700; }
+  .big { font-size: 44px; margin: 0; }
+
+  .toast { position: fixed; top: 70px; left: 50%; transform: translateX(-50%); background: #3b2f25; color: #fffaf0; padding: 10px 20px; border-radius: 999px; font-weight: 700; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .msg { position: fixed; top: 38%; left: 50%; transform: translate(-50%,-50%); font-size: 48px; font-weight: 800; color: #fff; text-shadow: 0 3px 0 #b5562c, 0 6px 18px rgba(0,0,0,.3); pointer-events: none; }
+
+  @media (max-width: 640px) {
+    .startgrid { grid-template-columns: 1fr; justify-items: center; }
+    .help { display: none; }
+  }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div class="hud">
+  <span class="chip title">かたむき箱庭</span>
+  <span class="chip" id="hudStage">1 / 5　はじめの庭</span>
+  <span class="chip"><span class="gem">◆</span> <span id="hudGems">0/0</span></span>
+  <span class="chip">⏱ <span id="hudTime">0.0</span></span>
+  <span class="chip" id="hudFalls" hidden></span>
+</div>
+
+<div class="conn">
+  <button class="badge" id="connBadge" title="スマホ接続用のQRコードを表示"><span class="dot" id="connDot"></span><span id="connText">準備中…</span></button>
+  <div class="miniqr" id="miniQR" hidden><div class="qr" id="qrSmall"></div><div>スマホで読み取る</div></div>
+</div>
+
+<div class="help" id="help">スマホを傾けて操作　／　スマホがなくても <b>矢印キー</b> か <b>ドラッグ</b> で傾けられます　／　R でやり直し</div>
+<button class="badge sound" id="soundBtn">🔇 音を出す</button>
+
+<div class="toast" id="toast"></div>
+<div class="msg" id="msg" hidden></div>
+
+<!-- スタート画面 -->
+<div class="overlay" id="startOv">
+  <div class="card">
+    <h1>かたむき箱庭</h1>
+    <p class="sub">スマホを傾けて、箱庭のビー玉をゴールの穴へ</p>
+    <div class="startgrid">
+      <div>
+        <div class="bigqr"><div class="qr" id="qrBig"></div></div>
+        <div class="code" id="codeLine">接続の準備中…</div>
+      </div>
+      <div>
+        <ol>
+          <li>スマホのカメラで左のQRコードを読み取る</li>
+          <li>スマホで「タップして開始」を押す</li>
+          <li>スマホを<b>画面を上にして平ら</b>に持ち、傾ける</li>
+        </ol>
+        <p class="note">ぶつかるとスマホが震えます。宝石◆を拾いながらゴールの金色の穴へ。<br>スマホがなくても、矢印キーかマウスのドラッグで遊べます。</p>
+      </div>
+    </div>
+    <button class="btn" id="startBtn">はじめる</button>
+  </div>
+</div>
+
+<!-- クリア画面 -->
+<div class="overlay" id="clearOv" hidden>
+  <div class="card" style="max-width:420px">
+    <p class="big">🎉</p>
+    <h1 id="clearTitle">ゴール！</h1>
+    <div class="result" id="clearResult"></div>
+    <button class="btn" id="nextBtn">次のステージへ</button>
+    <div><button class="btn ghost" id="retryBtn" style="margin-top:10px;font-size:15px;padding:8px 22px">もう一度</button></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="levels.js"></script>
+<script type="module">
+import RAPIER from 'https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js';
+await RAPIER.init();
+
+// ───────── 定数 ─────────
+const MAX_TILT = 15;          // 盤の最大傾き(度)
+const G = 26;                 // 重力の強さ
+const BALL_R = 0.32;
+const WALL_H = 0.5;
+const FLOOR_BOTTOM = -1.0;    // 落とし穴の底
+const PEER_PREFIX = 'katamuki-hako-';
+const STORE_KEY = 'katamuki.v1';
+
+const $ = id => document.getElementById(id);
+const store = (() => { try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; } })();
+const saveStore = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch {} };
+store.best = store.best || {};
+
+// ───────── 描画の準備 ─────────
+const canvas = $('cv');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+
+scene.add(new THREE.HemisphereLight(0xfff6e0, 0x8a6a48, 0.6));
+const sun = new THREE.DirectionalLight(0xfff1d6, 0.75);
+sun.position.set(-6, 14, 6);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
+sun.shadow.camera.top = 14; sun.shadow.camera.bottom = -14;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 40;
+sun.shadow.bias = -0.0008;
+scene.add(sun);
+
+const board = new THREE.Group();   // 傾く箱庭（物理はこの座標系で計算）
+scene.add(board);
+let levelGroup = null;
+
+// 材質
+const M = {
+  soil: new THREE.MeshLambertMaterial({ color: 0x9a6b43 }),
+  soilDark: new THREE.MeshLambertMaterial({ color: 0x4a3322 }),
+  hedgeSide: new THREE.MeshLambertMaterial({ color: 0x2c6b34 }),
+  hedgeTop: new THREE.MeshLambertMaterial({ color: 0x3f8a43 }),
+  wood: new THREE.MeshLambertMaterial({ color: 0xb9814d }),
+  woodTop: new THREE.MeshLambertMaterial({ color: 0xd49c62 }),
+  grass: new THREE.MeshLambertMaterial({ vertexColors: true }),
+  trunk: new THREE.MeshLambertMaterial({ color: 0x7a5232 }),
+  leaf: new THREE.MeshLambertMaterial({ color: 0x4f9e4a }),
+  leaf2: new THREE.MeshLambertMaterial({ color: 0x6dbb5c }),
+  stem: new THREE.MeshLambertMaterial({ color: 0xf3e6cc }),
+  cap: new THREE.MeshPhongMaterial({ color: 0xe0483a, shininess: 60 }),
+  dots: new THREE.MeshLambertMaterial({ color: 0xffffff }),
+  gold: new THREE.MeshPhongMaterial({ color: 0xf0b93a, shininess: 90, emissive: 0x4a3000 }),
+  goalGlow: new THREE.MeshBasicMaterial({ color: 0xffd65a }),
+  flag: new THREE.MeshLambertMaterial({ color: 0xe0483a, side: THREE.DoubleSide }),
+  pole: new THREE.MeshLambertMaterial({ color: 0xeeeeee }),
+  startMark: new THREE.MeshLambertMaterial({ color: 0xd8cfb8 }),
+  gem: new THREE.MeshPhongMaterial({ color: 0xff5fa2, emissive: 0x6a1038, shininess: 120, flatShading: true }),
+  flower: new THREE.MeshLambertMaterial({ color: 0xffffff }),
+};
+
+// ビー玉（模様が見えるように渦巻きのテクスチャ）
+function marbleTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createLinearGradient(0, 0, 0, 128);
+  grd.addColorStop(0, '#5aa2ff'); grd.addColorStop(1, '#1d5fc4');
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 128);
+  const bands = [['#ffffff', 10, 0], ['#ffd34d', 7, 1.7], ['#ffffff', 5, 3.4]];
+  for (const [col, w, ph] of bands) {
+    g.strokeStyle = col; g.lineWidth = w; g.globalAlpha = .9;
+    g.beginPath();
+    for (let x = 0; x <= 256; x += 4) {
+      const y = 64 + Math.sin(x / 256 * Math.PI * 2 * 2 + ph) * 34;
+      x ? g.lineTo(x, y) : g.moveTo(x, y);
+    }
+    g.stroke();
+  }
+  return new THREE.CanvasTexture(c);
+}
+const ballMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(BALL_R, 40, 24),
+  new THREE.MeshPhysicalMaterial({ map: marbleTexture(), roughness: 0.18, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.08 })
+);
+ballMesh.castShadow = true;
+board.add(ballMesh);
+
+// ───────── 物理 ─────────
+let world = null, ballRB = null;
+let L = null;           // 現在のステージ情報
+let stageIndex = 0;
+
+function cellX(c) { return c - L.W / 2 + 0.5; }
+function cellZ(r) { return r - L.D / 2 + 0.5; }
+
+// 同じ種類のマスを長方形にまとめる（継ぎ目を減らして玉が引っかかりにくくする）
+function rects(mask, W, D) {
+  const used = mask.map(r => r.map(() => false)), out = [];
+  for (let r = 0; r < D; r++) for (let c = 0; c < W; c++) {
+    if (!mask[r][c] || used[r][c]) continue;
+    let w = 1; while (c + w < W && mask[r][c + w] && !used[r][c + w]) w++;
+    let h = 1;
+    grow: while (r + h < D) { for (let k = 0; k < w; k++) if (!mask[r + h][c + k] || used[r + h][c + k]) break grow; h++; }
+    for (let i = 0; i < h; i++) for (let k = 0; k < w; k++) used[r + i][c + k] = true;
+    out.push({ c, r, w, h });
+  }
+  return out;
+}
+
+function boxMesh(w, h, d, mats, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats);
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; return m;
+}
+
+function buildLevel(idx) {
+  const def = LEVELS[idx];
+  const map = def.map, D = map.length, W = map[0].length;
+  L = { idx, name: def.name, map, W, D, gems: [], bumpers: [], start: null, goal: null, gemTotal: 0 };
+
+  if (world) world.free();
+  world = new RAPIER.World({ x: 0, y: -G, z: 0 });
+  world.timestep = 1 / 120;
+  if (levelGroup) { board.remove(levelGroup); levelGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  levelGroup = new THREE.Group(); board.add(levelGroup);
+
+  const at = (r, c) => map[r][c];
+  const isWall = (r, c) => at(r, c) === '#';
+  const isHole = (r, c) => at(r, c) === 'o' || at(r, c) === 'G';
+  const floorMask = map.map((row, r) => [...row].map((ch, c) => !isWall(r, c) && !isHole(r, c)));
+  const wallMask = map.map((row, r) => [...row].map((ch, c) => isWall(r, c)));
+
+  // 地面（土のブロック）: 上面 y=0、底 y=-1
+  for (const R of rects(floorMask, W, D)) {
+    const x = R.c + R.w / 2 - W / 2, z = R.r + R.h / 2 - D / 2;
+    world.createCollider(RAPIER.ColliderDesc.cuboid(R.w / 2, 0.5, R.h / 2).setTranslation(x, -0.5, z).setFriction(0.8).setRestitution(0.1));
+    levelGroup.add(boxMesh(R.w, 1, R.h, M.soil, x, -0.5 - 0.002, z));
+  }
+  // 地面の芝（市松模様の上面）
+  {
+    const pos = [], col = [], cA = new THREE.Color(0xc4dc8c), cB = new THREE.Color(0xb6d47e), tmp = new THREE.Color();
+    for (let r = 0; r < D; r++) for (let c = 0; c < W; c++) {
+      if (!floorMask[r][c]) continue;
+      const x0 = c - W / 2, z0 = r - D / 2, y = 0.001;
+      pos.push(x0, y, z0, x0, y, z0 + 1, x0 + 1, y, z0 + 1, x0, y, z0, x0 + 1, y, z0 + 1, x0 + 1, y, z0);
+      tmp.copy((r + c) % 2 ? cA : cB).offsetHSL(0, 0, (Math.random() - .5) * 0.025);
+      for (let k = 0; k < 6; k++) col.push(tmp.r, tmp.g, tmp.b);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, M.grass); m.receiveShadow = true; levelGroup.add(m);
+  }
+  // 生け垣（壁）
+  const hedgeMats = [M.hedgeSide, M.hedgeSide, M.hedgeTop, M.soil, M.hedgeSide, M.hedgeSide];
+  for (const R of rects(wallMask, W, D)) {
+    const x = R.c + R.w / 2 - W / 2, z = R.r + R.h / 2 - D / 2;
+    const hy = (WALL_H - FLOOR_BOTTOM) / 2, cy = (WALL_H + FLOOR_BOTTOM) / 2;
+    world.createCollider(RAPIER.ColliderDesc.cuboid(R.w / 2, hy, R.h / 2).setTranslation(x, cy, z).setFriction(0.3).setRestitution(0.35));
+    levelGroup.add(boxMesh(R.w, WALL_H - FLOOR_BOTTOM, R.h, hedgeMats, x, cy, z));
+  }
+  // 生け垣の上の小さな花
+  {
+    const spots = [];
+    for (let r = 0; r < D; r++) for (let c = 0; c < W; c++) if (wallMask[r][c] && Math.random() < 0.35) spots.push([cellX(c) + (Math.random() - .5) * .6, cellZ(r) + (Math.random() - .5) * .6]);
+    const im = new THREE.InstancedMesh(new THREE.SphereGeometry(0.06, 8, 6), M.flower, spots.length);
+    const mt = new THREE.Matrix4(), cl = new THREE.Color(), palette = [0xffffff, 0xffd1e3, 0xfff08a, 0xc9b6ff];
+    spots.forEach(([x, z], i) => { mt.makeTranslation(x, WALL_H + 0.03, z); im.setMatrixAt(i, mt); im.setColorAt(i, cl.setHex(palette[i % palette.length])); });
+    levelGroup.add(im);
+  }
+  // 落とし穴の底（全面）
+  world.createCollider(RAPIER.ColliderDesc.cuboid(W / 2, 0.2, D / 2).setTranslation(0, FLOOR_BOTTOM - 0.2, 0).setFriction(0.9).setRestitution(0.05));
+  const base = boxMesh(W, 0.4, D, M.soilDark, 0, FLOOR_BOTTOM - 0.2, 0); base.castShadow = false; levelGroup.add(base);
+
+  // 木枠
+  const T = 0.4, fy0 = FLOOR_BOTTOM - 0.5, fy1 = WALL_H + 0.12, fh = fy1 - fy0, fcy = (fy0 + fy1) / 2;
+  const woodMats = [M.wood, M.wood, M.woodTop, M.wood, M.wood, M.wood];
+  levelGroup.add(boxMesh(W + 2 * T, fh, T, woodMats, 0, fcy, -D / 2 - T / 2));
+  levelGroup.add(boxMesh(W + 2 * T, fh, T, woodMats, 0, fcy, D / 2 + T / 2));
+  levelGroup.add(boxMesh(T, fh, D, woodMats, -W / 2 - T / 2, fcy, 0));
+  levelGroup.add(boxMesh(T, fh, D, woodMats, W / 2 + T / 2, fcy, 0));
+
+  // 置物
+  for (let r = 0; r < D; r++) for (let c = 0; c < W; c++) {
+    const ch = at(r, c), x = cellX(c), z = cellZ(r);
+    if (ch === 'S') {
+      L.start = { x, z };
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.02, 28), M.startMark); m.position.set(x, 0.012, z); m.receiveShadow = true; levelGroup.add(m);
+    } else if (ch === 'G') {
+      L.goal = { r, c, x, z };
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.05, 10, 36), M.gold); ring.rotation.x = Math.PI / 2; ring.position.set(x, 0.03, z); levelGroup.add(ring);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), M.goalGlow); glow.rotation.x = -Math.PI / 2; glow.position.set(x, FLOOR_BOTTOM + 0.005, z); levelGroup.add(glow);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 8), M.pole); pole.position.set(x + 0.42, 0.55, z - 0.42); pole.castShadow = true; levelGroup.add(pole);
+      const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute([0, 1.08, 0, 0, 0.78, 0, 0.42, 0.93, 0], 3)); fg.computeVertexNormals();
+      const flag = new THREE.Mesh(fg, M.flag); flag.position.set(x + 0.42, 0, z - 0.42); flag.castShadow = true; levelGroup.add(flag); L.flag = flag;
+    } else if (ch === '*') {
+      const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), M.gem); m.position.set(x, 0.38, z); m.castShadow = true; levelGroup.add(m);
+      L.gems.push({ x, z, mesh: m, got: false }); L.gemTotal++;
+    } else if (ch === 'T') {
+      world.createCollider(RAPIER.ColliderDesc.cylinder(0.6, 0.2).setTranslation(x, 0.6, z).setRestitution(0.3));
+      const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.17, 0.7, 10), M.trunk); tr.position.set(x, 0.35, z); tr.castShadow = true; levelGroup.add(tr);
+      const s = 0.85 + Math.random() * 0.3;
+      const f1 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42 * s, 0), M.leaf); f1.position.set(x, 0.95 * s, z); f1.rotation.set(Math.random(), Math.random(), 0); f1.castShadow = true; levelGroup.add(f1);
+      const f2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * s, 0), M.leaf2); f2.position.set(x + 0.1, 1.3 * s, z - 0.05); f2.castShadow = true; levelGroup.add(f2);
+    } else if (ch === 'B') {
+      world.createCollider(RAPIER.ColliderDesc.cylinder(0.4, 0.24).setTranslation(x, 0.4, z).setRestitution(0.6));
+      const g = new THREE.Group(); g.position.set(x, 0, z);
+      const st = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.45, 14), M.stem); st.position.y = 0.22; st.castShadow = true; g.add(st);
+      const cap = new THREE.Mesh(new THREE.SphereGeometry(0.4, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), M.cap); cap.position.y = 0.4; cap.scale.y = 0.75; cap.castShadow = true; g.add(cap);
+      for (let k = 0; k < 6; k++) {
+        const a = k / 6 * Math.PI * 2, d = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), M.dots);
+        d.position.set(Math.cos(a) * 0.26, 0.4 + 0.2, Math.sin(a) * 0.26); g.add(d);
+      }
+      const top = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 6), M.dots); top.position.y = 0.7; g.add(top);
+      levelGroup.add(g);
+      L.bumpers.push({ x, z, group: g, cool: 0, squash: 0 });
+    }
+  }
+
+  // ビー玉
+  ballRB = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(L.start.x, BALL_R + 0.02, L.start.z)
+    .setCcdEnabled(true).setCanSleep(false).setLinearDamping(0.12).setAngularDamping(0.35));
+  world.createCollider(RAPIER.ColliderDesc.ball(BALL_R).setFriction(0.8).setRestitution(0.3).setDensity(2), ballRB);
+
+  fitCamera();
+  resetRun(true);
+}
+
+// ───────── カメラ ─────────
+const CAM_PITCH = 56 * Math.PI / 180;
+function fitCamera() {
+  if (!L) return;
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  const vf = camera.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
+  const bw = L.W + 2.6, bd = L.D + 2.6;
+  const dist = Math.max(bw / 2 / Math.tan(hf / 2), (bd * Math.sin(CAM_PITCH) + 1.2) / 2 / Math.tan(vf / 2)) * 1.08;
+  camera.position.set(0, Math.sin(CAM_PITCH) * dist, Math.cos(CAM_PITCH) * dist);
+  camera.lookAt(0, -0.3, 0.2);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', fitCamera);
+
+// ───────── 傾きの入力 ─────────
+const tilt = { x: 0, y: 0 };        // 現在の盤の傾き(度)。x: 右が下がる / y: 手前が下がる
+const keys = new Set();
+let drag = null, dragTilt = { x: 0, y: 0 };
+const phone = { conn: null, x: 0, y: 0, at: 0 };
+
+addEventListener('keydown', e => {
+  if (e.key.startsWith('Arrow') || 'wasdWASD'.includes(e.key)) { keys.add(e.key.toLowerCase()); e.preventDefault(); }
+  if (e.key === 'r' || e.key === 'R') restartStage();
+  if (e.key === 'Enter') { if (!$('clearOv').hidden) $('nextBtn').click(); else if (!$('startOv').hidden) $('startBtn').click(); }
+  unlockAudio();
+});
+addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+addEventListener('blur', () => keys.clear());
+canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); canvas.classList.add('drag'); unlockAudio(); });
+canvas.addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const s = Math.min(innerWidth, innerHeight) * 0.25;
+  dragTilt.x = clamp((e.clientX - drag.x) / s, -1, 1) * MAX_TILT;
+  dragTilt.y = clamp((e.clientY - drag.y) / s, -1, 1) * MAX_TILT;
+});
+const endDrag = () => { drag = null; dragTilt.x = dragTilt.y = 0; canvas.classList.remove('drag'); };
+canvas.addEventListener('pointerup', endDrag); canvas.addEventListener('pointercancel', endDrag);
+
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+
+function targetTilt(now) {
+  let x = 0, y = 0;
+  const k = MAX_TILT * 0.85;
+  if (keys.has('arrowright') || keys.has('d')) x += k;
+  if (keys.has('arrowleft') || keys.has('a')) x -= k;
+  if (keys.has('arrowdown') || keys.has('s')) y += k;
+  if (keys.has('arrowup') || keys.has('w')) y -= k;
+  if (x || y) return { x, y };
+  if (drag) return dragTilt;
+  if (phone.conn && now - phone.at < 1200) return { x: clamp(phone.x, -MAX_TILT, MAX_TILT), y: clamp(phone.y, -MAX_TILT, MAX_TILT) };
+  return { x: 0, y: 0 };
+}
+
+// ───────── 音（すべて合成） ─────────
+let ac = null, rollGain = null, rollFilter = null, soundOn = false;
+function unlockAudio() {
+  if (soundOn) return;
+  try {
+    ac = ac || new AudioContext();
+    ac.resume();
+    if (!rollGain) {
+      const len = ac.sampleRate * 2, buf = ac.createBuffer(1, len, ac.sampleRate), d = buf.getChannelData(0);
+      let last = 0; for (let i = 0; i < len; i++) { last = last * 0.97 + (Math.random() * 2 - 1) * 0.03; d[i] = last * 6; }
+      const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+      rollFilter = ac.createBiquadFilter(); rollFilter.type = 'lowpass'; rollFilter.frequency.value = 300;
+      rollGain = ac.createGain(); rollGain.gain.value = 0;
+      src.connect(rollFilter).connect(rollGain).connect(ac.destination); src.start();
+    }
+    soundOn = true; $('soundBtn').hidden = true;
+  } catch {}
+}
+$('soundBtn').onclick = unlockAudio;
+function tone(freq, dur, type = 'sine', vol = 0.2, glideTo = 0, delay = 0) {
+  if (!soundOn) return;
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+const sfx = {
+  bump: s => { tone(170 + s * 20, 0.09, 'triangle', Math.min(0.35, 0.05 + s * 0.06)); tone(520, 0.03, 'square', Math.min(0.06, s * 0.015)); },
+  gem: () => { tone(1320, 0.18, 'sine', 0.18); tone(1760, 0.28, 'sine', 0.16, 0, 0.07); },
+  boing: () => tone(260, 0.22, 'sine', 0.25, 620),
+  fall: () => tone(620, 0.5, 'sine', 0.2, 110),
+  goal: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i === 3 ? 0.5 : 0.16, 'triangle', 0.2, 0, i * 0.11)),
+};
+
+// ───────── スマホとの接続（PeerJS） ─────────
+const ID_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
+const newCode = () => Array.from({ length: 6 }, () => ID_CHARS[Math.floor(Math.random() * ID_CHARS.length)]).join('');
+let peer = null, code = store.code || newCode(), idRetries = 0;
+
+function phoneUrl() { return new URL('phone.html#' + code, location.href).href; }
+function drawQR() {
+  const qr = qrcode(0, 'M'); qr.addData(phoneUrl()); qr.make();
+  const svg = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  $('qrBig').innerHTML = svg; $('qrSmall').innerHTML = svg;
+  $('codeLine').innerHTML = `接続コード <b>${code}</b>`;
+}
+function setConn(state, text) {
+  $('connDot').className = 'dot' + (state === 'on' ? ' on' : state === 'wait' ? ' wait' : '');
+  $('connText').textContent = text;
+}
+function startPeer() {
+  setConn('wait', '接続の準備中…');
+  peer = new Peer(PEER_PREFIX + code, { debug: 0 });
+  peer.on('open', () => {
+    store.code = code; saveStore(); idRetries = 0; drawQR();
+    if (!phone.conn) { setConn('wait', 'スマホ未接続'); if ($('startOv').hidden) $('miniQR').hidden = false; }
+  });
+  peer.on('connection', c => {
+    c.on('open', () => {
+      if (phone.conn && phone.conn !== c) phone.conn.close();
+      phone.conn = c; setConn('on', 'スマホ接続中'); $('miniQR').hidden = true;
+      toast('スマホがつながりました'); sendState();
+    });
+    c.on('data', d => onPhoneData(c, d));
+    c.on('close', () => { if (phone.conn === c) { phone.conn = null; setConn('wait', 'スマホ未接続'); toast('スマホとの接続が切れました'); if ($('startOv').hidden) $('miniQR').hidden = false; } });
+    c.on('error', () => {});
+  });
+  peer.on('disconnected', () => { setTimeout(() => { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500); });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id') {
+      // 再読み込み直後は前の接続がまだ残っていることがある → 少し待って同じコードで再挑戦、だめなら新しいコード
+      peer.destroy();
+      if (++idRetries > 3) { code = newCode(); idRetries = 0; }
+      setTimeout(startPeer, 2000);
+    } else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error' || e.type === 'socket-closed') {
+      setConn('', '接続サーバーに届きません（再試行中）');
+      setTimeout(() => { if (peer.destroyed) startPeer(); else if (peer.disconnected) peer.reconnect(); }, 4000);
+    }
+  });
+}
+function send(obj) { if (phone.conn && phone.conn.open) { try { phone.conn.send(obj); } catch {} } }
+function sendState() {
+  send({ t: 'state', stage: stageIndex + 1, total: LEVELS.length, name: L.name, gems: gemCount(), gemTotal: L.gemTotal, mode: mode, started: $('startOv').hidden });
+}
+function onPhoneData(c, d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.t === 'tilt') { phone.x = +d.x || 0; phone.y = +d.y || 0; phone.at = performance.now(); }
+  else if (d.t === 'restart') restartStage();
+  else if (d.t === 'next') { if (!$('startOv').hidden) $('startBtn').click(); else if (mode === 'clear') $('nextBtn').click(); }
+  else if (d.t === 'hello') sendState();
+}
+
+$('connBadge').onclick = () => { if (!phone.conn) $('miniQR').hidden = !$('miniQR').hidden; };
+
+// ───────── ゲームの進行 ─────────
+let mode = 'play';      // play / fall / clear
+let runTime = 0, falls = 0, modeTimer = 0;
+const gemCount = () => L.gems.filter(g => g.got).length;
+
+function resetRun(full) {
+  if (full) { runTime = 0; falls = 0; L.gems.forEach(g => { g.got = false; g.mesh.visible = true; }); }
+  ballRB.setTranslation({ x: L.start.x, y: BALL_R + 0.02, z: L.start.z }, true);
+  ballRB.setLinvel({ x: 0, y: 0, z: 0 }, true); ballRB.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  prevVel.set(0, 0, 0);
+  mode = 'play'; $('msg').hidden = true;
+  updateHud(); sendState();
+}
+function restartStage() { $('clearOv').hidden = true; resetRun(true); }
+
+function updateHud() {
+  $('hudStage').textContent = `${stageIndex + 1} / ${LEVELS.length}　${L.name}`;
+  $('hudGems').textContent = `${gemCount()}/${L.gemTotal}`;
+  $('hudTime').textContent = runTime.toFixed(1);
+  $('hudFalls').hidden = !falls; $('hudFalls').textContent = `落ちた ${falls}`;
+}
+
+function onGoal() {
+  mode = 'clear'; sfx.goal(); send({ t: 'fx', k: 'goal' });
+  const key = String(stageIndex + 1), prev = store.best[key];
+  const isBest = !prev || runTime < prev;
+  if (isBest) { store.best[key] = +runTime.toFixed(2); saveStore(); }
+  const last = stageIndex === LEVELS.length - 1;
+  $('clearTitle').textContent = last ? 'ぜんぶクリア！' : 'ゴール！';
+  $('clearResult').innerHTML =
+    `タイム <b>${runTime.toFixed(1)} 秒</b>${isBest ? '　<span class="best">ベスト！</span>' : `（ベスト ${prev.toFixed(1)} 秒）`}<br>` +
+    `宝石 <b>${gemCount()} / ${L.gemTotal}</b>${gemCount() === L.gemTotal ? '　<span class="best">コンプリート</span>' : ''}<br>` +
+    `落ちた回数 ${falls}`;
+  $('nextBtn').textContent = last ? '最初のステージへ' : '次のステージへ';
+  setTimeout(() => { if (mode === 'clear') $('clearOv').hidden = false; }, 700);
+  sendState();
+}
+$('nextBtn').onclick = () => { $('clearOv').hidden = true; stageIndex = (stageIndex + 1) % LEVELS.length; buildLevel(stageIndex); };
+$('retryBtn').onclick = () => restartStage();
+$('startBtn').onclick = () => {
+  unlockAudio();
+  $('startOv').hidden = true;
+  if (!phone.conn && peer && peer.open) $('miniQR').hidden = false;
+  resetRun(true);
+};
+
+let toastT = 0;
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2200); }
+function showMsg(t) { $('msg').textContent = t; $('msg').hidden = false; }
+
+// ───────── メインループ ─────────
+const qBoard = new THREE.Quaternion(), qInv = new THREE.Quaternion(), eul = new THREE.Euler();
+const gLocal = new THREE.Vector3(), prevVel = new THREE.Vector3(), vNow = new THREE.Vector3();
+let acc = 0, last = performance.now(), lastBumpSend = 0, bumpMax = 0;
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!L) return;
+
+  // 盤の傾き（なめらかに追従）
+  const tg = targetTilt(now), k = 1 - Math.exp(-dt * 14);
+  tilt.x += (tg.x - tilt.x) * k; tilt.y += (tg.y - tilt.y) * k;
+  eul.set(tilt.y * Math.PI / 180, 0, -tilt.x * Math.PI / 180, 'XYZ');
+  board.quaternion.setFromEuler(eul);
+  qInv.copy(board.quaternion).invert();
+  gLocal.set(0, -G, 0).applyQuaternion(qInv);
+  world.gravity.x = gLocal.x; world.gravity.y = gLocal.y; world.gravity.z = gLocal.z;
+
+  // 物理（1/120 秒刻み）
+  const playing = $('startOv').hidden && mode !== 'clear';
+  acc += dt; let steps = 0; bumpMax = 0;
+  while (acc >= world.timestep && steps < 8) {
+    if (playing || mode === 'clear') {
+      world.step(); stepChecks(world.timestep);
+    }
+    acc -= world.timestep; steps++;
+  }
+  if (steps >= 8) acc = 0;
+
+  if (playing && mode === 'play') runTime += dt;
+
+  // ぶつかった強さ → 音と振動
+  if (bumpMax > 1.1) {
+    const s = Math.min(6, bumpMax);
+    sfx.bump(s / 2);
+    if (now - lastBumpSend > 60) { send({ t: 'fx', k: 'bump', s: +(s / 6).toFixed(2) }); lastBumpSend = now; }
+  }
+
+  // 落下・ゴールの判定
+  const p = ballRB.translation();
+  if (mode === 'play' && p.y < -0.35) {
+    const c = Math.floor(p.x + L.W / 2), r = Math.floor(p.z + L.D / 2);
+    if (L.goal && c === L.goal.c && r === L.goal.r) onGoal();
+    else { mode = 'fall'; modeTimer = 0.9; falls++; sfx.fall(); send({ t: 'fx', k: 'fall' }); showMsg('おっと！'); updateHud(); }
+  }
+  if (p.y < -5 && mode === 'play') resetRun(false);   // 念のため
+  if (mode === 'fall') { modeTimer -= dt; if (modeTimer <= 0) resetRun(false); }
+
+  // 宝石
+  for (const g of L.gems) {
+    if (g.got) continue;
+    g.mesh.rotation.y += dt * 2; g.mesh.position.y = 0.38 + Math.sin(now / 300 + g.x) * 0.05;
+    if (mode === 'play' && Math.hypot(p.x - g.x, p.z - g.z) < 0.55 && p.y > -0.1) {
+      g.got = true; g.mesh.visible = false; sfx.gem(); send({ t: 'fx', k: 'gem' }); updateHud(); sendState();
+    }
+  }
+  // バンパーの見た目の弾み
+  for (const b of L.bumpers) { b.squash *= Math.exp(-dt * 10); b.group.scale.set(1 + b.squash * 0.25, 1 - b.squash * 0.3, 1 + b.squash * 0.25); }
+  if (L.flag) L.flag.rotation.y = Math.sin(now / 400) * 0.25;
+
+  // 転がる音
+  if (soundOn && rollGain) {
+    const v = ballRB.linvel(), sp = Math.hypot(v.x, v.z), grounded = p.y < BALL_R + 0.05 && p.y > -0.05;
+    rollGain.gain.setTargetAtTime(grounded ? Math.min(0.5, sp * 0.06) : 0, ac.currentTime, 0.05);
+    rollFilter.frequency.setTargetAtTime(220 + sp * 90, ac.currentTime, 0.05);
+  }
+
+  if (mode === 'play') $('hudTime').textContent = runTime.toFixed(1);
+
+  // 描画
+  const r = ballRB.rotation();
+  ballMesh.position.set(p.x, p.y, p.z); ballMesh.quaternion.set(r.x, r.y, r.z, r.w);
+  renderer.render(scene, camera);
+}
+
+// 物理1ステップごとの処理: 衝撃の検出とバンパー
+function stepChecks(h) {
+  const v = ballRB.linvel(); vNow.set(v.x, v.y, v.z);
+  // 重力ぶん以外の速度変化 ＝ 何かにぶつかった
+  const dvx = vNow.x - prevVel.x - gLocal.x * h, dvy = vNow.y - prevVel.y - gLocal.y * h, dvz = vNow.z - prevVel.z - gLocal.z * h;
+  const imp = Math.hypot(dvx, dvy, dvz);
+  if (imp > bumpMax) bumpMax = imp;
+  const p = ballRB.translation();
+  for (const b of L.bumpers) {
+    b.cool -= h;
+    const dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz);
+    if (b.cool <= 0 && d < 0.24 + BALL_R + 0.05 && p.y < 0.9) {
+      const nx = dx / d, nz = dz / d, vn = vNow.x * nx + vNow.z * nz, kick = 7.5 - vn;
+      ballRB.setLinvel({ x: vNow.x + nx * kick, y: vNow.y, z: vNow.z + nz * kick }, true);
+      b.cool = 0.2; b.squash = 1; sfx.boing(); send({ t: 'fx', k: 'boing' });
+      vNow.set(vNow.x + nx * kick, vNow.y, vNow.z + nz * kick);
+      bumpMax = 0;   // バンパーの加速は「ぶつかった」に数えない
+    }
+  }
+  prevVel.copy(vNow);
+}
+
+buildLevel(0);
+startPeer();
+requestAnimationFrame(frame);
+
+// 動作確認用
+window.__dbg = { get ball() { return ballRB.translation(); }, tilt, phone, get mode() { return mode; }, go: i => { stageIndex = i; buildLevel(i); },
+  warpGoal: () => ballRB.setTranslation({ x: L.goal.x, y: 0.5, z: L.goal.z }, true),
+  warpHole: () => { for (let r = 0; r < L.D; r++) for (let c = 0; c < L.W; c++) if (L.map[r][c] === 'o') return ballRB.setTranslation({ x: cellX(c), y: 0.5, z: cellZ(r) }, true); } };
+</script>
+</body>
+</html>
